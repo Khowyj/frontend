@@ -28,21 +28,38 @@ const OutputContent: React.FC = () => {
       }
 
       try {
+        console.log('Fetching results for executionArn:', executionArn)
+        
         const response = await fetch(
           `https://zzm1jzw6f2.execute-api.us-east-1.amazonaws.com/results?executionArn=${encodeURIComponent(executionArn)}`
         )
         
+        console.log('Response status:', response.status)
+        
         if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`)
+          const errorText = await response.text()
+          console.error('API Error Response:', errorText)
+          throw new Error(`HTTP error! status: ${response.status} - ${errorText}`)
         }
 
         const data = await response.json()
+        console.log('Results data:', data)
+        
         if (data.status === "SUCCEEDED" && data.result_url) {
           setResults([{
             language: selectedStyle,
             imageUrl: data.result_url,
             confidence: 0.95
           }])
+        } else if (data.status === "FAILED") {
+          console.error('Step Functions execution failed:', data.error)
+          // You might want to show an error message to the user here
+        } else if (data.status === "RUNNING") {
+          console.log('Step Functions execution is still running')
+          // You might want to poll again after a delay
+          setTimeout(() => {
+            fetchResults()
+          }, 5000) // Poll every 5 seconds
         }
       } catch (err) {
         console.error("Error fetching results:", err)
