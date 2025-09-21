@@ -44,20 +44,50 @@ const ContentLocalized: React.FC = () => {
 
         reader.onloadend = async () => {
           const base64File = (reader.result as string).split(",")[1]
+          
+          // Validate base64 data
+          if (!base64File) {
+            throw new Error("Failed to convert file to base64")
+          }
+
+          // Map display names to API style IDs
+          const styleMapping: { [key: string]: string } = {
+            'Malay': 'ms',
+            'Chinese': 'zh', 
+            'Tamil': 'ta',
+            'English': 'en'
+          }
+          
+          const apiStyleId = styleMapping[selectedStyle] || selectedStyle
+
+          // Generate a unique execution name for this request
+          const executionName = `localization-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
+
+          // Log the request data for debugging
+          const requestData = {
+            file: base64File,
+            fileName: file.name,
+            style: apiStyleId,
+            instructions: message,
+            executionArn: executionName // Add executionArn to request body
+          }
+          
+          console.log('Sending request data:', {
+            ...requestData,
+            file: `${base64File.substring(0, 50)}...` // Log only first 50 chars of base64
+          })
 
           const response = await fetch("https://zzm1jzw6f2.execute-api.us-east-1.amazonaws.com/upload", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              file: base64File,
-              fileName: file.name,
-              style: selectedStyle,
-              instructions: message
-            })
+            body: JSON.stringify(requestData)
           })
 
           if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`)
+            // Get more detailed error information
+            const errorText = await response.text()
+            console.error('API Error Response:', errorText)
+            throw new Error(`HTTP error! status: ${response.status} - ${errorText}`)
           }
 
           const data = await response.json()
